@@ -1,1 +1,149 @@
-const $=id=>document.getElementById(id);const screens=["welcome","app","send","admin"];let profile=localStorage.getItem("sp_name")||"";let messages=JSON.parse(localStorage.getItem("sp_messages")||"[]");const show=id=>screens.forEach(s=>$(s).classList.toggle("hidden",s!==id));function toast(t){$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}function render(){ $("helloName").textContent=profile;$("shareUrl").textContent=location.href.split("#")[0]+"#send";$("msgCount").textContent=messages.length;$("inbox").innerHTML=messages.length?messages.slice().reverse().map(m=>'<article class="message"><p>'+escapeHtml(m.text)+'</p><small>رسالة مجهولة • '+new Date(m.date).toLocaleString("ar-EG")+'</small></article>').join(""):'<p class="empty">لسه مفيش رسائل. شارك رابطك مع أصحابك.</p>'; $("adminList").innerHTML=messages.length?messages.slice().reverse().map(m=>'<article class="message"><p>'+escapeHtml(m.text)+'</p><small>هوية المرسل: '+(m.consent?escapeHtml(m.sender||"غير متاحة"):"غير متاحة — لم يوافق المرسل على إتاحتها للإدارة")+'</small></article>').join(""):'<p class="empty">لا توجد رسائل محفوظة على هذا الجهاز.</p>'}function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}$("startBtn").onclick=()=>{const n=$("displayName").value.trim();if(!n)return toast("اكتب الاسم الظاهر أولاً");profile=n;localStorage.setItem("sp_name",n);render();show("app")};$("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split("#")[0]+"#send");toast("تم نسخ رابطك")}catch{toast("انسخ الرابط من شريط العنوان")}};$("sendBtn").onclick=()=>{const t=$("messageText").value.trim();if(!t)return toast("اكتب رسالة الأول");messages.push({text:t,date:Date.now(),consent:$("identityConsent").checked,sender:$("identityConsent").checked?"موافقة تجريبية":""});localStorage.setItem("sp_messages",JSON.stringify(messages));$("messageText").value="";$("count").textContent="0";toast("تم حفظ الرسالة على هذا الجهاز في النموذج التجريبي");show("welcome")};$("messageText").oninput=()=>$("count").textContent=$("messageText").value.length;$("adminBtn").onclick=()=>{render();show("admin")};$("adminBack").onclick=()=>show("app");$("backBtn").onclick=()=>show("welcome");$("logoutBtn").onclick=()=>{profile="";localStorage.removeItem("sp_name");show("welcome")};$("menuBtn").onclick=()=>profile?show("app"):show("welcome");if(location.hash==="#send")show("send");else if(profile){$("displayName").value=profile;render();show("app")}else show("welcome");
+// إعدادات تطبيق الويب العامة من Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyAP9N5MGlCb4vvOg2av6dSPCfDWjDCBCRY",
+  authDomain: "sara7a-plus.firebaseapp.com",
+  projectId: "sara7a-plus",
+  storageBucket: "sara7a-plus.firebasestorage.app",
+  messagingSenderId: "1053671104926",
+  appId: "1:1053671104926:web:2bf67ee7be6c1a7a87f68f"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const $ = id => document.getElementById(id);
+let isRegister = true;
+let unsubscribeMessages = null;
+
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("show");
+  setTimeout(() => $("toast").classList.remove("show"), 2800);
+}
+function show(view) {
+  ["authView","ownerView","sendView"].forEach(id => $(id).classList.toggle("hidden", id !== view));
+}
+function cleanText(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function shareLink(uid) {
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("to", uid);
+  return url.toString();
+}
+function stopInbox() {
+  if (unsubscribeMessages) unsubscribeMessages();
+  unsubscribeMessages = null;
+}
+async function loadOwner(user) {
+  stopInbox();
+  const profileRef = db.collection("profiles").doc(user.uid);
+  let profile = await profileRef.get();
+  if (!profile.exists) {
+    const proposedName = prompt("اكتب الاسم الظاهر في صفحتك:");
+    const displayName = (proposedName || "عضو صراحة").trim().slice(0,30) || "عضو صراحة";
+    await profileRef.set({displayName, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    profile = await profileRef.get();
+  }
+  const name = profile.data().displayName || "عضو صراحة";
+  $("helloName").textContent = name;
+  $("shareUrl").textContent = shareLink(user.uid);
+  $("copyBtn").onclick = async () => {
+    try { await navigator.clipboard.writeText(shareLink(user.uid)); toast("تم نسخ رابطك"); }
+    catch { toast("انسخ الرابط الظاهر في صفحتك"); }
+  };
+  show("ownerView");
+  unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
+    $("msgCount").textContent = snapshot.size;
+    if (snapshot.empty) {
+      $("inbox").innerHTML = '<p class="empty">لسه مفيش رسائل. انسخ رابطك وشاركه.</p>';
+      return;
+    }
+    const docs = snapshot.docs.slice().sort((a,b) => {
+      const at = a.data().createdAt?.toMillis?.() || 0;
+      const bt = b.data().createdAt?.toMillis?.() || 0;
+      return bt-at;
+    });
+    $("inbox").innerHTML = docs.map(doc => {
+      const data = doc.data();
+      return '<article class="message"><p>'+cleanText(data.text)+'</p><div class="message-actions"><small>رسالة مجهولة</small><button class="delete-btn" data-id="'+doc.id+'">حذف</button></div></article>';
+    }).join("");
+    document.querySelectorAll(".delete-btn").forEach(button => {
+      button.onclick = async () => {
+        if (!confirm("هل تريد حذف هذه الرسالة؟")) return;
+        try { await db.collection("messages").doc(button.dataset.id).delete(); toast("تم حذف الرسالة"); }
+        catch (error) { toast("تعذر حذف الرسالة: "+error.message); }
+      };
+    });
+  }, error => toast("تعذر تحميل الرسائل. راجع قواعد Firestore."));
+}
+async function openRecipient(uid) {
+  try {
+    const snap = await db.collection("profiles").doc(uid).get();
+    if (!snap.exists) { show("sendView"); $("recipientName").textContent = "حساب غير موجود"; $("sendBtn").disabled = true; return; }
+    $("recipientName").textContent = snap.data().displayName || "عضو صراحة";
+    $("sendBtn").disabled = false;
+    $("sendBtn").onclick = async () => {
+      const text = $("messageText").value.trim();
+      if (!text) return toast("اكتب الرسالة أولاً");
+      if (text.length > 300) return toast("الرسالة أطول من المسموح");
+      $("sendBtn").disabled = true;
+      try {
+        await db.collection("messages").add({
+          ownerUid: uid,
+          text,
+          status: "new",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        $("messageText").value = "";
+        $("count").textContent = "0";
+        toast("وصلت رسالتك بنجاح");
+      } catch (error) {
+        toast("تعذر الإرسال. قد تكون قاعدة البيانات أو قواعد الأمان لم تكتمل بعد.");
+      } finally { $("sendBtn").disabled = false; }
+    };
+    show("sendView");
+  } catch (error) {
+    toast("تعذر فتح الصفحة. تأكد من إعدادات Firestore.");
+  }
+}
+$("toggleAuth").onclick = () => {
+  isRegister = !isRegister;
+  $("registerFields").classList.toggle("hidden", !isRegister);
+  $("authBtn").textContent = isRegister ? "إنشاء حساب" : "تسجيل الدخول";
+  $("toggleAuth").textContent = isRegister ? "لديك حساب؟ تسجيل الدخول" : "ليس لديك حساب؟ إنشاء حساب";
+};
+$("authBtn").onclick = async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const displayName = $("displayName").value.trim();
+  if (!email || password.length < 8) return toast("اكتب البريد وكلمة مرور من 8 أحرف على الأقل");
+  if (isRegister && !displayName) return toast("اكتب الاسم الظاهر");
+  $("authBtn").disabled = true;
+  try {
+    if (isRegister) {
+      const credential = await auth.createUserWithEmailAndPassword(email,password);
+      await db.collection("profiles").doc(credential.user.uid).set({
+        displayName: displayName.slice(0,30),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } else {
+      await auth.signInWithEmailAndPassword(email,password);
+    }
+  } catch (error) {
+    toast(error.message);
+  } finally { $("authBtn").disabled = false; }
+};
+$("logoutBtn").onclick = () => auth.signOut();
+$("messageText").oninput = () => $("count").textContent = $("messageText").value.length;
+auth.onAuthStateChanged(async user => {
+  $("logoutBtn").classList.toggle("hidden", !user);
+  const recipient = new URLSearchParams(location.search).get("to");
+  if (recipient) { await openRecipient(recipient); return; }
+  if (user) {
+    try { await loadOwner(user); }
+    catch (error) { show("authView"); toast("تعذر فتح الحساب. تأكد من قواعد Firestore."); }
+  } else show("authView");
+});
