@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b12"><meta name="description" content="صراحة بلس — رسائل صادقة ومساحة آمنة للتعبير">
+  <title>صراحة PLUS</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="#"><span class="crown">♛</span><span>صراحة <b>PLUS</b></span></a><button id="menuBtn" class="icon-btn" aria-label="القائمة">☰</button></header>
+<main>
+<section id="welcome" class="panel hero">
+  <div class="mark">♛</div><p class="eyebrow">مساحة آمنة للكلام الصريح</p><h1>قول اللي في قلبك<br><span>بكل صراحة</span></h1>
+  <p class="muted">استقبل رسائل من الناس وشارك رأيك باحترام.</p>
+  <label class="field-label" for="displayName">اسمك الظاهر</label><input id="displayName" maxlength="30" placeholder="اكتب اسمك أو لقبك">
+  <button id="startBtn" class="primary">ابدأ الآن <span>←</span></button>
+  <p class="privacy-note">تنبيه خصوصية: الرسائل تظهر لصاحب الحساب بدون اسم المرسل. وقد تُتاح بيانات المرسل للإدارة وفق سياسة الخصوصية المعلنة، ولا يتم جمعها سرًا.</p>
+</section>
+<section id="app" class="hidden">
+  <div class="profile panel"><div class="avatar">✦</div><div class="profile-info"><small class="muted">أهلاً بك</small><h2 id="helloName">حسابك</h2><small id="shareUrl" class="muted"></small></div><button id="copyBtn" class="outline">نسخ الرابط</button></div>
+  <div class="stats"><div class="stat panel"><b id="msgCount">0</b><small>رسالة</small></div><div class="stat panel"><b>✦</b><small>صراحة PLUS</small></div></div>
+  <div class="panel section"><div class="section-head"><h2>رسائلك الواردة</h2><span class="pill">صندوق الوارد</span></div><div id="inbox" class="inbox"><p class="empty">لسه مفيش رسائل. شارك رابطك مع أصحابك.</p></div></div>
+  <div class="panel section"><div class="section-head"><h2>إدارة الحساب</h2></div><button id="adminBtn" class="outline full">لوحة الإدارة التجريبية</button><button id="logoutBtn" class="text-btn">تسجيل الخروج من هذا الجهاز</button></div>
+</section>
+<section id="send" class="panel hidden">
+  <button class="back text-btn" id="backBtn">→ رجوع</button><p class="eyebrow">رسالة جديدة</p><h2>اكتب رسالتك بصراحة</h2>
+  <textarea id="messageText" maxlength="300" placeholder="اكتب رسالتك هنا..." rows="5"></textarea><div class="counter"><span id="count">0</span>/300</div>
+  <label class="consent"><input id="identityConsent" type="checkbox"> أوافق على إظهار هويتي للإدارة لأغراض الأمان ومراجعة البلاغات.</label>
+  <button id="sendBtn" class="primary">إرسال الرسالة</button><p class="muted tiny">اسمك لا يظهر لصاحب الحساب. اختيارك بشأن إتاحة الهوية للإدارة واضح ويمكنك عدم الموافقة.</p>
+</section>
+<section id="admin" class="panel hidden">
+  <button id="adminBack" class="back text-btn">→ رجوع</button><p class="eyebrow">مساحة إدارة تجريبية</p><h2>مراجعة الرسائل والبلاغات</h2><p class="privacy-note">هذا نموذج محلي للعرض فقط. لا توجد قاعدة بيانات أو صلاحيات مدير حقيقية بعد. في النسخة الفعلية يجب حماية لوحة الإدارة وتسجيل عمليات الوصول وإظهار سياسة الخصوصية للمستخدمين.</p>
+  <div id="adminList" class="inbox"><p class="empty">لا توجد رسائل محفوظة على هذا الجهاز.</p></div>
+</section>
+</main>
+<footer>صراحة PLUS <span>•</span> نموذج أولي مستقل</footer>
+<div id="toast" class="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>
