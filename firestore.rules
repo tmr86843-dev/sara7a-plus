@@ -7,13 +7,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+      return signedIn() && request.auth.uid == "oS434mJk4vN5XyoSKoJCbKmkT6o2";
     }
 
-    // حسابات المدير: لا يمكن إنشاء صلاحية الإدارة من التطبيق.
-    // أضف مستند المدير يدوياً من Firebase Console.
+    // صلاحية الإدارة مرتبطة بمعرّف الحساب المسجل دخوله.
     match /admins/{userId} {
       allow get: if signedIn() && request.auth.uid == userId;
       allow list, create, update, delete: if false;
