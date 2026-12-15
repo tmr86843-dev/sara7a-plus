@@ -22,9 +22,15 @@
 
 <section id="ownerView" class="hidden">
 <div class="profile panel"><div class="avatar">✦</div><div class="profile-info"><small class="muted">أهلاً بك في مساحتك</small><h2 id="helloName">حسابك</h2><small id="shareUrl" class="muted"></small></div><div class="profile-actions"><button id="editNameBtn" class="outline">تعديل الاسم</button><button id="copyBtn" class="primary compact">نسخ رابطك</button></div></div>
+<div class="admin-entry panel hidden" id="adminEntry"><div><h2>غرفة الإدارة</h2><small class="muted">إدارة رسائل المنصة ومراجعتها</small></div><button id="adminRoomBtn" class="primary compact">فتح غرفة الإدارة</button></div>
 <div class="stats"><div class="stat panel"><b id="msgCount">0</b><small>إجمالي الرسائل</small></div><div class="stat panel"><b>✦</b><small>مساحتك الخاصة</small></div></div>
 <div class="panel section"><div class="section-head"><div><h2>رسائلك الواردة</h2><small class="muted">اقرأ الرسائل ورد عليها برابط خاص</small></div><span class="pill">صندوق الوارد</span></div><label class="search-label" for="messageSearch">ابحث في رسائلك</label><input id="messageSearch" class="search-input" type="search" placeholder="اكتب كلمة للبحث..."><div id="inbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
 <div class="privacy-note">الرد الذي تنشئه سيظهر لمن يفتح رابط الرد الخاص بهذه الرسالة. لا تكشف المنصة هوية المرسل المجهول.</div>
+</section>
+
+<section id="adminView" class="hidden">
+<div class="panel section"><div class="section-head"><div><h2>غرفة الإدارة</h2><small class="muted">مراجعة الرسائل الواردة على المنصة</small></div><span class="pill">للمدير فقط</span></div><button id="backOwnerBtn" class="outline">العودة لصندوق الوارد</button><label class="search-label" for="adminSearch">بحث في الرسائل</label><input id="adminSearch" class="search-input" type="search" placeholder="ابحث في محتوى الرسائل..."><div id="adminInbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
+<div class="privacy-note">غرفة الإدارة تعرض الرسائل المجهولة ومعلومات الحساب المستقبِل اللازمة للإدارة فقط، ولا تكشف هوية المرسل.</div>
 </section>
 
 <section id="sendView" class="panel hidden">
