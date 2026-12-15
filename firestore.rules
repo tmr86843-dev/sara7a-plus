@@ -32,9 +32,21 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 300
         && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'new';
-      allow read, delete: if signedIn()
-        && resource.data.ownerUid == request.auth.uid;
-      allow update: if false;
+
+      // صاحب الرسالة فقط يستطيع رؤية صندوق الوارد؛ والرابط العام يعرض الرسالة بعد نشر الرد فقط.
+      allow get: if (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || (resource.data.reply is string && resource.data.reply.size() >= 1);
+      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+        && request.resource.data.reply is string
+        && request.resource.data.reply.size() >= 1
+        && request.resource.data.reply.size() <= 500
+        && request.resource.data.repliedAt == request.time;
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
   }
 }
