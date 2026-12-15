@@ -13,7 +13,10 @@ const db = firebase.firestore();
 const $ = id => document.getElementById(id);
 let isRegister = true;
 let unsubscribeMessages = null;
+let unsubscribeAdminMessages = null;
 let cachedMessages = [];
+let cachedAdminMessages = [];
+let currentUser = null;
 
 function toast(message) {
   $("toast").textContent = message;
@@ -21,7 +24,7 @@ function toast(message) {
   setTimeout(() => $("toast").classList.remove("show"), 2800);
 }
 function show(view) {
-  ["authView","ownerView","sendView","replyView"].forEach(id => $(id).classList.toggle("hidden", id !== view));
+  ["authView","ownerView","adminView","sendView","replyView"].forEach(id => $(id).classList.toggle("hidden", id !== view));
 }
 function cleanText(value) {
   return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -44,7 +47,9 @@ async function copyText(value, success) {
 }
 function stopInbox() {
   if (unsubscribeMessages) unsubscribeMessages();
+  if (unsubscribeAdminMessages) unsubscribeAdminMessages();
   unsubscribeMessages = null;
+  unsubscribeAdminMessages = null;
 }
 async function replyToMessage(messageId) {
   const item = cachedMessages.find(x => x.id === messageId);
@@ -60,9 +65,7 @@ async function replyToMessage(messageId) {
       repliedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     toast("تم حفظ الرد. يمكنك الآن نسخ رابطه.");
-  } catch (error) {
-    toast("تعذر حفظ الرد. حدّث قواعد Firestore أولاً.");
-  }
+  } catch (error) { toast("تعذر حفظ الرد. تأكد من نشر قواعد Firestore الجديدة."); }
 }
 function renderInbox() {
   const term = $("messageSearch").value.trim().toLocaleLowerCase("ar");
@@ -78,7 +81,7 @@ function renderInbox() {
     button.onclick = async () => {
       if (!confirm("هل تريد حذف هذه الرسالة نهائياً؟")) return;
       try { await db.collection("messages").doc(button.dataset.id).delete(); toast("تم حذف الرسالة"); }
-      catch (error) { toast("تعذر حذف الرسالة. راجع قواعد Firestore."); }
+      catch (error) { toast("تعذر حذف الرسالة."); }
     };
   });
   document.querySelectorAll(".copy-message").forEach(button => {
@@ -87,14 +90,49 @@ function renderInbox() {
       if (item) copyText(item.text, "تم نسخ نص الرسالة");
     };
   });
-  document.querySelectorAll(".reply-btn").forEach(button => {
-    button.onclick = () => replyToMessage(button.dataset.reply);
-  });
+  document.querySelectorAll(".reply-btn").forEach(button => button.onclick = () => replyToMessage(button.dataset.reply));
   document.querySelectorAll(".copy-reply").forEach(button => {
-    button.onclick = () => {
-      if (!button.disabled) copyText(replyLink(button.dataset.link), "تم نسخ رابط الرسالة والرد");
-    };
+    button.onclick = () => { if (!button.disabled) copyText(replyLink(button.dataset.link), "تم نسخ رابط الرسالة والرد"); };
   });
+}
+function renderAdminInbox() {
+  const term = $("adminSearch").value.trim().toLocaleLowerCase("ar");
+  const filtered = cachedAdminMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term));
+  if (!filtered.length) {
+    $("adminInbox").innerHTML = '<p class="empty">'+(term ? "لا توجد نتائج مطابقة." : "لا توجد رسائل حالياً.")+'</p>';
+    return;
+  }
+  $("adminInbox").innerHTML = filtered.map(item =>
+    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="admin-meta"><small>المستقبِل: '+cleanText(item.ownerUid.slice(0,8))+'…</small><small>'+(item.reply ? "تم الرد" : "لم يتم الرد")+'</small></div><div class="message-actions"><small>رسالة مجهولة</small><div class="action-group"><button class="copy-message" data-admin-copy="'+cleanText(item.id)+'">نسخ</button><button class="admin-delete" data-admin-delete="'+cleanText(item.id)+'">حذف الرسالة</button></div></div>'+(item.reply ? '<div class="saved-reply"><small>الرد المنشور:</small><p>'+cleanText(item.reply)+'</p></div>' : '')+'</article>'
+  ).join("");
+  document.querySelectorAll("[data-admin-copy]").forEach(button => button.onclick = () => {
+    const item = cachedAdminMessages.find(x => x.id === button.dataset.adminCopy);
+    if (item) copyText(item.text, "تم نسخ الرسالة");
+  });
+  document.querySelectorAll("[data-admin-delete]").forEach(button => button.onclick = async () => {
+    if (!confirm("حذف هذه الرسالة نهائياً؟")) return;
+    try { await db.collection("messages").doc(button.dataset.adminDelete).delete(); toast("تم حذف الرسالة"); }
+    catch (error) { toast("تعذر الحذف. تحقق من صلاحيات المدير."); }
+  });
+}
+async function openAdminRoom() {
+  if (!currentUser) return toast("سجّل الدخول أولاً");
+  try {
+    const adminDoc = await db.collection("admins").doc(currentUser.uid).get();
+    if (!adminDoc.exists || adminDoc.data().enabled !== true) return toast("ليس لديك صلاحية دخول غرفة الإدارة");
+    show("adminView");
+    if (unsubscribeAdminMessages) unsubscribeAdminMessages();
+    unsubscribeAdminMessages = db.collection("messages").onSnapshot(snapshot => {
+      cachedAdminMessages = snapshot.docs.map(doc => ({
+        id:doc.id,
+        ownerUid:doc.data().ownerUid || "",
+        text:doc.data().text || "",
+        reply:doc.data().reply || "",
+        createdAt:doc.data().createdAt?.toMillis?.() || 0
+      })).sort((a,b) => b.createdAt-a.createdAt);
+      renderAdminInbox();
+    }, error => toast("تعذر تحميل غرفة الإدارة. راجع القواعد."));
+  } catch (error) { toast("تعذر التحقق من صلاحية الإدارة."); }
 }
 async function openPublicReply(messageId) {
   show("replyView");
@@ -104,20 +142,17 @@ async function openPublicReply(messageId) {
     const snap = await db.collection("messages").doc(messageId).get();
     if (!snap.exists) {
       $("publicMessageText").textContent = "هذه الرسالة غير موجودة أو تم حذفها.";
-      $("publicReplyText").textContent = "";
       return;
     }
     const data = snap.data();
     if (typeof data.reply !== "string" || !data.reply.trim()) {
       $("publicMessageText").textContent = "لم يتم نشر رد على هذه الرسالة بعد.";
-      $("publicReplyText").textContent = "";
       return;
     }
     $("publicMessageText").textContent = data.text || "";
     $("publicReplyText").textContent = data.reply;
   } catch (error) {
-    $("publicMessageText").textContent = "تعذر تحميل الرد. قد تحتاج قواعد Firestore إلى التحديث.";
-    $("publicReplyText").textContent = "";
+    $("publicMessageText").textContent = "تعذر تحميل الرد. تحقق من قواعد Firestore.";
   }
 }
 async function loadOwner(user) {
@@ -142,9 +177,11 @@ async function loadOwner(user) {
     try {
       await profileRef.update({displayName});
       $("helloName").textContent = displayName;
-      toast("تم تحديث اسم صفحتك");
+      toast("تم تحديث اسمك بنجاح");
     } catch (error) { toast("تعذر تعديل الاسم. راجع قواعد Firestore."); }
   };
+  const adminSnap = await db.collection("admins").doc(user.uid).get().catch(() => null);
+  $("adminEntry").classList.toggle("hidden", !(adminSnap && adminSnap.exists && adminSnap.data().enabled === true));
   show("ownerView");
   unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
     $("msgCount").textContent = snapshot.size;
@@ -175,9 +212,8 @@ async function openRecipient(uid) {
         });
         $("messageText").value = ""; $("count").textContent = "0";
         toast("وصلت رسالتك بنجاح");
-      } catch (error) {
-        toast("تعذر الإرسال. تأكد من إعدادات قاعدة البيانات.");
-      } finally { $("sendBtn").disabled = false; }
+      } catch (error) { toast("تعذر الإرسال. تأكد من إعدادات قاعدة البيانات."); }
+      finally { $("sendBtn").disabled = false; }
     };
     show("sendView");
   } catch (error) { toast("تعذر فتح الصفحة. تأكد من إعدادات Firestore."); }
@@ -208,8 +244,12 @@ $("authBtn").onclick = async () => {
 };
 $("messageText").oninput = () => $("count").textContent = $("messageText").value.length;
 $("messageSearch").oninput = renderInbox;
+$("adminSearch").oninput = renderAdminInbox;
+$("adminRoomBtn").onclick = openAdminRoom;
+$("backOwnerBtn").onclick = () => show("ownerView");
 $("logoutBtn").onclick = () => auth.signOut();
 auth.onAuthStateChanged(async user => {
+  currentUser = user;
   $("logoutBtn").classList.toggle("hidden", !user);
   const params = new URLSearchParams(location.search);
   const publicReplyId = params.get("reply");
