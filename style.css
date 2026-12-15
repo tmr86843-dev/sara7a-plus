@@ -21,3 +21,5 @@ input:not([type=checkbox]),textarea{width:100%;background:#090d18;border:1px sol
 .admin-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;padding:8px 0}
 .admin-delete{background:transparent;color:#ffc0b8;border:1px solid #77433f;border-radius:9px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
 @media(max-width:560px){.admin-entry{align-items:stretch;flex-direction:column}.admin-entry button{width:100%}}
+
+.admin-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.admin-stats .stat{margin:0}
