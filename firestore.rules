@@ -1,8 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function signedIn() {
       return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+    }
+
+    // حسابات المدير: لا يمكن إنشاء صلاحية الإدارة من التطبيق.
+    // أضف مستند المدير يدوياً من Firebase Console.
+    match /admins/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
     }
 
     match /profiles/{userId} {
@@ -33,10 +47,12 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'new';
 
-      // صاحب الرسالة فقط يستطيع رؤية صندوق الوارد؛ والرابط العام يعرض الرسالة بعد نشر الرد فقط.
-      allow get: if (signedIn() && resource.data.ownerUid == request.auth.uid)
+      allow get: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || (resource.data.reply is string && resource.data.reply.size() >= 1);
-      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow list: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
 
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
@@ -46,7 +62,8 @@ service cloud.firestore {
         && request.resource.data.reply.size() <= 500
         && request.resource.data.repliedAt == request.time;
 
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
     }
   }
 }
