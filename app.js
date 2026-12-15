@@ -16,6 +16,7 @@ const $ = id => document.getElementById(id);
 let isRegister = true;
 let unsubscribeMessages = null;
 let unsubscribeAdminMessages = null;
+let unsubscribeAdminProfiles = null;
 let cachedMessages = [];
 let cachedAdminMessages = [];
 let currentUser = null;
@@ -50,8 +51,10 @@ async function copyText(value, success) {
 function stopInbox() {
   if (unsubscribeMessages) unsubscribeMessages();
   if (unsubscribeAdminMessages) unsubscribeAdminMessages();
+  if (unsubscribeAdminProfiles) unsubscribeAdminProfiles();
   unsubscribeMessages = null;
   unsubscribeAdminMessages = null;
+  unsubscribeAdminProfiles = null;
 }
 async function replyToMessage(messageId) {
   const item = cachedMessages.find(x => x.id === messageId);
@@ -98,6 +101,7 @@ function renderInbox() {
   });
 }
 function renderAdminInbox() {
+  $("adminMessageCount").textContent = cachedAdminMessages.length;
   const term = $("adminSearch").value.trim().toLocaleLowerCase("ar");
   const filtered = cachedAdminMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term));
   if (!filtered.length) {
@@ -105,7 +109,7 @@ function renderAdminInbox() {
     return;
   }
   $("adminInbox").innerHTML = filtered.map(item =>
-    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="admin-meta"><small>المستقبِل: '+cleanText(item.ownerUid.slice(0,8))+'…</small><small>'+(item.reply ? "تم الرد" : "لم يتم الرد")+'</small></div><div class="message-actions"><small>رسالة مجهولة</small><div class="action-group"><button class="copy-message" data-admin-copy="'+cleanText(item.id)+'">نسخ</button><button class="admin-delete" data-admin-delete="'+cleanText(item.id)+'">حذف الرسالة</button></div></div>'+(item.reply ? '<div class="saved-reply"><small>الرد المنشور:</small><p>'+cleanText(item.reply)+'</p></div>' : '')+'</article>'
+    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="admin-meta"><small>'+(item.createdAt ? new Date(item.createdAt).toLocaleString("ar-EG") : "وقت الإرسال غير متاح")+'</small><small>'+(item.reply ? "تم الرد" : "لم يتم الرد")+'</small></div><div class="message-actions"><small>رسالة مجهولة</small><div class="action-group"><button class="copy-message" data-admin-copy="'+cleanText(item.id)+'">نسخ</button><button class="admin-delete" data-admin-delete="'+cleanText(item.id)+'">حذف الرسالة</button></div></div>'+(item.reply ? '<div class="saved-reply"><small>الرد المنشور:</small><p>'+cleanText(item.reply)+'</p></div>' : '')+'</article>'
   ).join("");
   document.querySelectorAll("[data-admin-copy]").forEach(button => button.onclick = () => {
     const item = cachedAdminMessages.find(x => x.id === button.dataset.adminCopy);
@@ -123,10 +127,13 @@ async function openAdminRoom() {
     if (currentUser.uid !== ADMIN_UID) return toast("ليس لديك صلاحية دخول غرفة الإدارة");
     show("adminView");
     if (unsubscribeAdminMessages) unsubscribeAdminMessages();
+    if (unsubscribeAdminProfiles) unsubscribeAdminProfiles();
+    unsubscribeAdminProfiles = db.collection("profiles").onSnapshot(snapshot => {
+      $("registeredCount").textContent = snapshot.size;
+    }, error => toast("تعذر تحميل عدد الحسابات. راجع صلاحيات المدير."));
     unsubscribeAdminMessages = db.collection("messages").onSnapshot(snapshot => {
       cachedAdminMessages = snapshot.docs.map(doc => ({
         id:doc.id,
-        ownerUid:doc.data().ownerUid || "",
         text:doc.data().text || "",
         reply:doc.data().reply || "",
         createdAt:doc.data().createdAt?.toMillis?.() || 0
