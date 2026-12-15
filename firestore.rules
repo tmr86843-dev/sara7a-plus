@@ -55,11 +55,21 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
-        && request.resource.data.reply is string
-        && request.resource.data.reply.size() >= 1
-        && request.resource.data.reply.size() <= 500
-        && request.resource.data.repliedAt == request.time;
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+            && request.resource.data.reply is string
+            && request.resource.data.reply.size() >= 1
+            && request.resource.data.reply.size() <= 500
+            && request.resource.data.repliedAt == request.time
+          )
+          ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && resource.data.status == 'new'
+            && request.resource.data.status == 'read'
+          )
+        );
 
       allow delete: if isAdmin()
         || (signedIn() && resource.data.ownerUid == request.auth.uid);
