@@ -15,3 +15,9 @@ input:not([type=checkbox]),textarea{width:100%;background:#090d18;border:1px sol
 .public-reply{border-color:#80652e;background:#211c12}
 .back-link{display:inline-block;margin-top:18px;color:var(--gold2);text-decoration:none}
 @media(max-width:560px){.action-group{flex-wrap:wrap;justify-content:flex-start}.message-actions{align-items:flex-start;flex-direction:column}}
+
+.admin-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;border-color:#80652e;background:linear-gradient(120deg,#2b2416,#141a28)}
+.admin-entry h2{margin:0 0 3px;color:var(--gold2)}
+.admin-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;padding:8px 0}
+.admin-delete{background:transparent;color:#ffc0b8;border:1px solid #77433f;border-radius:9px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
+@media(max-width:560px){.admin-entry{align-items:stretch;flex-direction:column}.admin-entry button{width:100%}}
