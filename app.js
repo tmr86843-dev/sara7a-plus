@@ -20,6 +20,9 @@ let unsubscribeAdminProfiles = null;
 let cachedMessages = [];
 let cachedAdminMessages = [];
 let currentUser = null;
+let ownerFilter = "all";
+let adminFilter = "all";
+let previousOwnerMessageCount = null;
 
 function toast(message) {
   $("toast").textContent = message;
@@ -74,7 +77,9 @@ async function replyToMessage(messageId) {
 }
 function renderInbox() {
   const term = $("messageSearch").value.trim().toLocaleLowerCase("ar");
-  const filtered = cachedMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term));
+  const filtered = cachedMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term))
+    .filter(item => ownerFilter === "all" || (ownerFilter === "new" ? item.status === "new" : !!item.reply));
+  $("unreadCount").textContent = cachedMessages.filter(item => item.status === "new").length;
   if (!filtered.length) {
     $("inbox").innerHTML = '<p class="empty">'+(term ? "مفيش رسالة فيها الكلمة دي." : "لسه مفيش رسائل. انسخ رابطك وشاركه.")+'</p>';
     return;
@@ -82,6 +87,10 @@ function renderInbox() {
   $("inbox").innerHTML = filtered.map(item =>
     '<article class="message"><p>'+cleanText(item.text)+'</p><div class="message-actions"><small>✦ رسالة مجهولة</small><div class="action-group"><button class="reply-btn" data-reply="'+cleanText(item.id)+'">'+(item.reply ? "تعديل الرد" : "رد على الرسالة")+'</button><button class="copy-reply" data-link="'+cleanText(item.id)+'" '+(item.reply ? "" : "disabled")+'>رابط الرد</button><button class="copy-message" data-copy="'+cleanText(item.id)+'">نسخ</button><button class="delete-btn" data-id="'+cleanText(item.id)+'">حذف</button></div></div>'+(item.reply ? '<div class="saved-reply"><small>ردك:</small><p>'+cleanText(item.reply)+'</p></div>' : '')+'</article>'
   ).join("");
+  document.querySelectorAll("[data-read]").forEach(button => button.onclick = async () => {
+    try { await db.collection("messages").doc(button.dataset.read).update({status:"read"}); toast("تم تحديد الرسالة كمقروءة"); }
+    catch (error) { toast("تعذر تحديث حالة الرسالة. انشر قواعد Firestore المحدّثة."); }
+  });
   document.querySelectorAll(".delete-btn").forEach(button => {
     button.onclick = async () => {
       if (!confirm("هل تريد حذف هذه الرسالة نهائياً؟")) return;
@@ -103,7 +112,11 @@ function renderInbox() {
 function renderAdminInbox() {
   $("adminMessageCount").textContent = cachedAdminMessages.length;
   const term = $("adminSearch").value.trim().toLocaleLowerCase("ar");
-  const filtered = cachedAdminMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term));
+  const today = new Date(); today.setHours(0,0,0,0);
+  $("adminRepliedCount").textContent = cachedAdminMessages.filter(item => !!item.reply).length;
+  $("adminTodayCount").textContent = cachedAdminMessages.filter(item => item.createdAt >= today.getTime()).length;
+  const filtered = cachedAdminMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term))
+    .filter(item => adminFilter === "all" || (adminFilter === "new" ? !item.reply : !!item.reply));
   if (!filtered.length) {
     $("adminInbox").innerHTML = '<p class="empty">'+(term ? "لا توجد نتائج مطابقة." : "لا توجد رسائل حالياً.")+'</p>';
     return;
@@ -136,6 +149,7 @@ async function openAdminRoom() {
         id:doc.id,
         text:doc.data().text || "",
         reply:doc.data().reply || "",
+        status:doc.data().status || "new",
         createdAt:doc.data().createdAt?.toMillis?.() || 0
       })).sort((a,b) => b.createdAt-a.createdAt);
       renderAdminInbox();
@@ -192,10 +206,13 @@ async function loadOwner(user) {
   show("ownerView");
   unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
     $("msgCount").textContent = snapshot.size;
+    if (previousOwnerMessageCount !== null && snapshot.size > previousOwnerMessageCount) toast("وصلتك رسالة جديدة");
+    previousOwnerMessageCount = snapshot.size;
     cachedMessages = snapshot.docs.map(doc => ({
       id:doc.id,
       text:doc.data().text || "",
       reply:doc.data().reply || "",
+      status:doc.data().status || "new",
       createdAt:doc.data().createdAt?.toMillis?.() || 0
     })).sort((a,b) => b.createdAt-a.createdAt);
     renderInbox();
@@ -251,6 +268,20 @@ $("authBtn").onclick = async () => {
 };
 $("messageText").oninput = () => $("count").textContent = $("messageText").value.length;
 $("messageSearch").oninput = renderInbox;
+document.querySelectorAll("[data-owner-filter]").forEach(button => button.onclick = () => {
+  ownerFilter = button.dataset.ownerFilter;
+  document.querySelectorAll("[data-owner-filter]").forEach(x => x.classList.toggle("active", x === button));
+  renderInbox();
+});
+document.querySelectorAll("[data-admin-filter]").forEach(button => button.onclick = () => {
+  adminFilter = button.dataset.adminFilter;
+  document.querySelectorAll("[data-admin-filter]").forEach(x => x.classList.toggle("active", x === button));
+  renderAdminInbox();
+});
+const themeBtn = $("themeBtn");
+function applyTheme(theme) { document.body.classList.toggle("light-theme", theme === "light"); themeBtn.textContent = theme === "light" ? "الوضع الداكن" : "الوضع الفاتح"; }
+applyTheme(localStorage.getItem("sara7a-theme") || "dark");
+themeBtn.onclick = () => { const next = document.body.classList.contains("light-theme") ? "dark" : "light"; localStorage.setItem("sara7a-theme", next); applyTheme(next); };
 $("adminSearch").oninput = renderAdminInbox;
 $("adminRoomBtn").onclick = openAdminRoom;
 $("backOwnerBtn").onclick = () => show("ownerView");
