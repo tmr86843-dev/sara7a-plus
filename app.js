@@ -7,6 +7,8 @@ const firebaseConfig = {
   messagingSenderId: "1053671104926",
   appId: "1:1053671104926:web:2bf67ee7be6c1a7a87f68f"
 };
+// حساب المدير المعتمد لهذا التطبيق
+const ADMIN_UID = "oS434mJk4vN5XyoSKoJCbKmkT6o2";
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
@@ -118,8 +120,7 @@ function renderAdminInbox() {
 async function openAdminRoom() {
   if (!currentUser) return toast("سجّل الدخول أولاً");
   try {
-    const adminDoc = await db.collection("admins").doc(currentUser.uid).get();
-    if (!adminDoc.exists || adminDoc.data().enabled !== true) return toast("ليس لديك صلاحية دخول غرفة الإدارة");
+    if (currentUser.uid !== ADMIN_UID) return toast("ليس لديك صلاحية دخول غرفة الإدارة");
     show("adminView");
     if (unsubscribeAdminMessages) unsubscribeAdminMessages();
     unsubscribeAdminMessages = db.collection("messages").onSnapshot(snapshot => {
@@ -180,8 +181,7 @@ async function loadOwner(user) {
       toast("تم تحديث اسمك بنجاح");
     } catch (error) { toast("تعذر تعديل الاسم. راجع قواعد Firestore."); }
   };
-  const adminSnap = await db.collection("admins").doc(user.uid).get().catch(() => null);
-  $("adminEntry").classList.toggle("hidden", !(adminSnap && adminSnap.exists && adminSnap.data().enabled === true));
+  $("adminEntry").classList.toggle("hidden", user.uid !== ADMIN_UID);
   show("ownerView");
   unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
     $("msgCount").textContent = snapshot.size;
