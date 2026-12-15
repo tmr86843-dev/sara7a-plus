@@ -21,7 +21,7 @@ function toast(message) {
   setTimeout(() => $("toast").classList.remove("show"), 2800);
 }
 function show(view) {
-  ["authView","ownerView","sendView"].forEach(id => $(id).classList.toggle("hidden", id !== view));
+  ["authView","ownerView","sendView","replyView"].forEach(id => $(id).classList.toggle("hidden", id !== view));
 }
 function cleanText(value) {
   return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -32,9 +32,37 @@ function shareLink(uid) {
   url.searchParams.set("to", uid);
   return url.toString();
 }
+function replyLink(messageId) {
+  const url = new URL(location.href);
+  url.search = ""; url.hash = "";
+  url.searchParams.set("reply", messageId);
+  return url.toString();
+}
+async function copyText(value, success) {
+  try { await navigator.clipboard.writeText(value); toast(success); }
+  catch { toast("تعذر النسخ من المتصفح"); }
+}
 function stopInbox() {
   if (unsubscribeMessages) unsubscribeMessages();
   unsubscribeMessages = null;
+}
+async function replyToMessage(messageId) {
+  const item = cachedMessages.find(x => x.id === messageId);
+  if (!item) return;
+  const answer = prompt("اكتب ردك على الرسالة (حتى 500 حرف):", item.reply || "");
+  if (answer === null) return;
+  const reply = answer.trim();
+  if (!reply) return toast("اكتب الرد أولاً");
+  if (reply.length > 500) return toast("الرد أطول من 500 حرف");
+  try {
+    await db.collection("messages").doc(messageId).update({
+      reply,
+      repliedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast("تم حفظ الرد. يمكنك الآن نسخ رابطه.");
+  } catch (error) {
+    toast("تعذر حفظ الرد. حدّث قواعد Firestore أولاً.");
+  }
 }
 function renderInbox() {
   const term = $("messageSearch").value.trim().toLocaleLowerCase("ar");
@@ -44,7 +72,7 @@ function renderInbox() {
     return;
   }
   $("inbox").innerHTML = filtered.map(item =>
-    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="message-actions"><small>✦ رسالة مجهولة</small><div class="action-group"><button class="copy-message" data-copy="'+item.id+'">نسخ</button><button class="delete-btn" data-id="'+item.id+'">حذف</button></div></div></article>'
+    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="message-actions"><small>✦ رسالة مجهولة</small><div class="action-group"><button class="reply-btn" data-reply="'+cleanText(item.id)+'">'+(item.reply ? "تعديل الرد" : "رد على الرسالة")+'</button><button class="copy-reply" data-link="'+cleanText(item.id)+'" '+(item.reply ? "" : "disabled")+'>رابط الرد</button><button class="copy-message" data-copy="'+cleanText(item.id)+'">نسخ</button><button class="delete-btn" data-id="'+cleanText(item.id)+'">حذف</button></div></div>'+(item.reply ? '<div class="saved-reply"><small>ردك:</small><p>'+cleanText(item.reply)+'</p></div>' : '')+'</article>'
   ).join("");
   document.querySelectorAll(".delete-btn").forEach(button => {
     button.onclick = async () => {
@@ -54,13 +82,43 @@ function renderInbox() {
     };
   });
   document.querySelectorAll(".copy-message").forEach(button => {
-    button.onclick = async () => {
+    button.onclick = () => {
       const item = cachedMessages.find(x => x.id === button.dataset.copy);
-      if (!item) return;
-      try { await navigator.clipboard.writeText(item.text); toast("تم نسخ نص الرسالة"); }
-      catch { toast("تعذر النسخ من المتصفح"); }
+      if (item) copyText(item.text, "تم نسخ نص الرسالة");
     };
   });
+  document.querySelectorAll(".reply-btn").forEach(button => {
+    button.onclick = () => replyToMessage(button.dataset.reply);
+  });
+  document.querySelectorAll(".copy-reply").forEach(button => {
+    button.onclick = () => {
+      if (!button.disabled) copyText(replyLink(button.dataset.link), "تم نسخ رابط الرسالة والرد");
+    };
+  });
+}
+async function openPublicReply(messageId) {
+  show("replyView");
+  $("publicMessageText").textContent = "جارٍ تحميل الرسالة...";
+  $("publicReplyText").textContent = "";
+  try {
+    const snap = await db.collection("messages").doc(messageId).get();
+    if (!snap.exists) {
+      $("publicMessageText").textContent = "هذه الرسالة غير موجودة أو تم حذفها.";
+      $("publicReplyText").textContent = "";
+      return;
+    }
+    const data = snap.data();
+    if (typeof data.reply !== "string" || !data.reply.trim()) {
+      $("publicMessageText").textContent = "لم يتم نشر رد على هذه الرسالة بعد.";
+      $("publicReplyText").textContent = "";
+      return;
+    }
+    $("publicMessageText").textContent = data.text || "";
+    $("publicReplyText").textContent = data.reply;
+  } catch (error) {
+    $("publicMessageText").textContent = "تعذر تحميل الرد. قد تحتاج قواعد Firestore إلى التحديث.";
+    $("publicReplyText").textContent = "";
+  }
 }
 async function loadOwner(user) {
   stopInbox();
@@ -75,10 +133,7 @@ async function loadOwner(user) {
   const name = profile.data().displayName || "عضو صراحة";
   $("helloName").textContent = name;
   $("shareUrl").textContent = shareLink(user.uid);
-  $("copyBtn").onclick = async () => {
-    try { await navigator.clipboard.writeText(shareLink(user.uid)); toast("تم نسخ رابطك"); }
-    catch { toast("انسخ الرابط الظاهر في صفحتك"); }
-  };
+  $("copyBtn").onclick = () => copyText(shareLink(user.uid), "تم نسخ رابطك");
   $("editNameBtn").onclick = async () => {
     const next = prompt("اكتب الاسم الجديد الذي سيظهر للناس:", $("helloName").textContent);
     if (next === null) return;
@@ -93,8 +148,12 @@ async function loadOwner(user) {
   show("ownerView");
   unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
     $("msgCount").textContent = snapshot.size;
-    cachedMessages = snapshot.docs.map(doc => ({id:doc.id,text:doc.data().text || "",createdAt:doc.data().createdAt?.toMillis?.() || 0}))
-      .sort((a,b) => b.createdAt-a.createdAt);
+    cachedMessages = snapshot.docs.map(doc => ({
+      id:doc.id,
+      text:doc.data().text || "",
+      reply:doc.data().reply || "",
+      createdAt:doc.data().createdAt?.toMillis?.() || 0
+    })).sort((a,b) => b.createdAt-a.createdAt);
     renderInbox();
   }, error => toast("تعذر تحميل الرسائل. راجع قواعد Firestore."));
 }
@@ -152,7 +211,10 @@ $("messageSearch").oninput = renderInbox;
 $("logoutBtn").onclick = () => auth.signOut();
 auth.onAuthStateChanged(async user => {
   $("logoutBtn").classList.toggle("hidden", !user);
-  const recipient = new URLSearchParams(location.search).get("to");
+  const params = new URLSearchParams(location.search);
+  const publicReplyId = params.get("reply");
+  const recipient = params.get("to");
+  if (publicReplyId) { stopInbox(); await openPublicReply(publicReplyId); return; }
   if (recipient) { await openRecipient(recipient); return; }
   if (user) {
     try { await loadOwner(user); }
