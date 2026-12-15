@@ -7,13 +7,13 @@ const firebaseConfig = {
   messagingSenderId: "1053671104926",
   appId: "1:1053671104926:web:2bf67ee7be6c1a7a87f68f"
 };
-
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 const $ = id => document.getElementById(id);
 let isRegister = true;
 let unsubscribeMessages = null;
+let cachedMessages = [];
 
 function toast(message) {
   $("toast").textContent = message;
@@ -28,14 +28,39 @@ function cleanText(value) {
 }
 function shareLink(uid) {
   const url = new URL(location.href);
-  url.search = "";
-  url.hash = "";
+  url.search = ""; url.hash = "";
   url.searchParams.set("to", uid);
   return url.toString();
 }
 function stopInbox() {
   if (unsubscribeMessages) unsubscribeMessages();
   unsubscribeMessages = null;
+}
+function renderInbox() {
+  const term = $("messageSearch").value.trim().toLocaleLowerCase("ar");
+  const filtered = cachedMessages.filter(item => item.text.toLocaleLowerCase("ar").includes(term));
+  if (!filtered.length) {
+    $("inbox").innerHTML = '<p class="empty">'+(term ? "مفيش رسالة فيها الكلمة دي." : "لسه مفيش رسائل. انسخ رابطك وشاركه.")+'</p>';
+    return;
+  }
+  $("inbox").innerHTML = filtered.map(item =>
+    '<article class="message"><p>'+cleanText(item.text)+'</p><div class="message-actions"><small>✦ رسالة مجهولة</small><div class="action-group"><button class="copy-message" data-copy="'+item.id+'">نسخ</button><button class="delete-btn" data-id="'+item.id+'">حذف</button></div></div></article>'
+  ).join("");
+  document.querySelectorAll(".delete-btn").forEach(button => {
+    button.onclick = async () => {
+      if (!confirm("هل تريد حذف هذه الرسالة نهائياً؟")) return;
+      try { await db.collection("messages").doc(button.dataset.id).delete(); toast("تم حذف الرسالة"); }
+      catch (error) { toast("تعذر حذف الرسالة. راجع قواعد Firestore."); }
+    };
+  });
+  document.querySelectorAll(".copy-message").forEach(button => {
+    button.onclick = async () => {
+      const item = cachedMessages.find(x => x.id === button.dataset.copy);
+      if (!item) return;
+      try { await navigator.clipboard.writeText(item.text); toast("تم نسخ نص الرسالة"); }
+      catch { toast("تعذر النسخ من المتصفح"); }
+    };
+  });
 }
 async function loadOwner(user) {
   stopInbox();
@@ -54,29 +79,23 @@ async function loadOwner(user) {
     try { await navigator.clipboard.writeText(shareLink(user.uid)); toast("تم نسخ رابطك"); }
     catch { toast("انسخ الرابط الظاهر في صفحتك"); }
   };
+  $("editNameBtn").onclick = async () => {
+    const next = prompt("اكتب الاسم الجديد الذي سيظهر للناس:", $("helloName").textContent);
+    if (next === null) return;
+    const displayName = next.trim().slice(0,30);
+    if (!displayName) return toast("الاسم لا يمكن أن يكون فارغاً");
+    try {
+      await profileRef.update({displayName});
+      $("helloName").textContent = displayName;
+      toast("تم تحديث اسم صفحتك");
+    } catch (error) { toast("تعذر تعديل الاسم. راجع قواعد Firestore."); }
+  };
   show("ownerView");
   unsubscribeMessages = db.collection("messages").where("ownerUid","==",user.uid).onSnapshot(snapshot => {
     $("msgCount").textContent = snapshot.size;
-    if (snapshot.empty) {
-      $("inbox").innerHTML = '<p class="empty">لسه مفيش رسائل. انسخ رابطك وشاركه.</p>';
-      return;
-    }
-    const docs = snapshot.docs.slice().sort((a,b) => {
-      const at = a.data().createdAt?.toMillis?.() || 0;
-      const bt = b.data().createdAt?.toMillis?.() || 0;
-      return bt-at;
-    });
-    $("inbox").innerHTML = docs.map(doc => {
-      const data = doc.data();
-      return '<article class="message"><p>'+cleanText(data.text)+'</p><div class="message-actions"><small>رسالة مجهولة</small><button class="delete-btn" data-id="'+doc.id+'">حذف</button></div></article>';
-    }).join("");
-    document.querySelectorAll(".delete-btn").forEach(button => {
-      button.onclick = async () => {
-        if (!confirm("هل تريد حذف هذه الرسالة؟")) return;
-        try { await db.collection("messages").doc(button.dataset.id).delete(); toast("تم حذف الرسالة"); }
-        catch (error) { toast("تعذر حذف الرسالة: "+error.message); }
-      };
-    });
+    cachedMessages = snapshot.docs.map(doc => ({id:doc.id,text:doc.data().text || "",createdAt:doc.data().createdAt?.toMillis?.() || 0}))
+      .sort((a,b) => b.createdAt-a.createdAt);
+    renderInbox();
   }, error => toast("تعذر تحميل الرسائل. راجع قواعد Firestore."));
 }
 async function openRecipient(uid) {
@@ -92,22 +111,17 @@ async function openRecipient(uid) {
       $("sendBtn").disabled = true;
       try {
         await db.collection("messages").add({
-          ownerUid: uid,
-          text,
-          status: "new",
+          ownerUid: uid, text, status: "new",
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        $("messageText").value = "";
-        $("count").textContent = "0";
+        $("messageText").value = ""; $("count").textContent = "0";
         toast("وصلت رسالتك بنجاح");
       } catch (error) {
-        toast("تعذر الإرسال. قد تكون قاعدة البيانات أو قواعد الأمان لم تكتمل بعد.");
+        toast("تعذر الإرسال. تأكد من إعدادات قاعدة البيانات.");
       } finally { $("sendBtn").disabled = false; }
     };
     show("sendView");
-  } catch (error) {
-    toast("تعذر فتح الصفحة. تأكد من إعدادات Firestore.");
-  }
+  } catch (error) { toast("تعذر فتح الصفحة. تأكد من إعدادات Firestore."); }
 }
 $("toggleAuth").onclick = () => {
   isRegister = !isRegister;
@@ -129,15 +143,13 @@ $("authBtn").onclick = async () => {
         displayName: displayName.slice(0,30),
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-    } else {
-      await auth.signInWithEmailAndPassword(email,password);
-    }
-  } catch (error) {
-    toast(error.message);
-  } finally { $("authBtn").disabled = false; }
+    } else await auth.signInWithEmailAndPassword(email,password);
+  } catch (error) { toast(error.message); }
+  finally { $("authBtn").disabled = false; }
 };
-$("logoutBtn").onclick = () => auth.signOut();
 $("messageText").oninput = () => $("count").textContent = $("messageText").value.length;
+$("messageSearch").oninput = renderInbox;
+$("logoutBtn").onclick = () => auth.signOut();
 auth.onAuthStateChanged(async user => {
   $("logoutBtn").classList.toggle("hidden", !user);
   const recipient = new URLSearchParams(location.search).get("to");
