@@ -23,8 +23,8 @@
 <section id="ownerView" class="hidden">
 <div class="profile panel"><div class="avatar">✦</div><div class="profile-info"><small class="muted">أهلاً بك في مساحتك</small><h2 id="helloName">حسابك</h2><small id="shareUrl" class="muted"></small></div><div class="profile-actions"><button id="editNameBtn" class="outline">تعديل الاسم</button><button id="copyBtn" class="primary compact">نسخ رابطك</button></div></div>
 <div class="stats"><div class="stat panel"><b id="msgCount">0</b><small>إجمالي الرسائل</small></div><div class="stat panel"><b>✦</b><small>مساحتك الخاصة</small></div></div>
-<div class="panel section"><div class="section-head"><div><h2>رسائلك الواردة</h2><small class="muted">كل رسالة مجهولة — اقرأها واحتفظ بالمهم منها</small></div><span class="pill">صندوق الوارد</span></div><label class="search-label" for="messageSearch">ابحث في رسائلك</label><input id="messageSearch" class="search-input" type="search" placeholder="اكتب كلمة للبحث..."><div id="inbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
-<div class="privacy-note">خصوصيتك مهمة: صاحب الحساب يرى محتوى الرسالة فقط، ولا تعرض المنصة اسم المرسل أو بريده أو رقم هاتفه.</div>
+<div class="panel section"><div class="section-head"><div><h2>رسائلك الواردة</h2><small class="muted">اقرأ الرسائل ورد عليها برابط خاص</small></div><span class="pill">صندوق الوارد</span></div><label class="search-label" for="messageSearch">ابحث في رسائلك</label><input id="messageSearch" class="search-input" type="search" placeholder="اكتب كلمة للبحث..."><div id="inbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
+<div class="privacy-note">الرد الذي تنشئه سيظهر لمن يفتح رابط الرد الخاص بهذه الرسالة. لا تكشف المنصة هوية المرسل المجهول.</div>
 </section>
 
 <section id="sendView" class="panel hidden">
@@ -32,6 +32,13 @@
 <textarea id="messageText" maxlength="300" placeholder="اكتب رسالتك هنا..." rows="5"></textarea><div class="counter"><span id="count">0</span>/300</div>
 <button id="sendBtn" class="primary">إرسال الرسالة</button>
 <p class="muted tiny">لن يظهر اسمك لصاحب الحساب، ولا نطلب منك إدخال بيانات تعريفية لإرسال الرسالة. تجنب كتابة معلومات شخصية عنك أو عن غيرك.</p>
+</section>
+
+<section id="replyView" class="panel hidden">
+<div class="mark small-mark">✉</div><p class="eyebrow">رسالة من صراحة PLUS</p><h2>الرسالة والرد</h2>
+<div class="public-message"><small class="muted">الرسالة الأصلية</small><p id="publicMessageText"></p></div>
+<div class="public-reply"><small class="muted">الرد</small><p id="publicReplyText">لم يتم الرد على هذه الرسالة بعد.</p></div>
+<a class="back-link" href="./">إنشاء حساب أو إرسال رسالة</a>
 </section>
 </main>
 <footer>صراحة PLUS <span>•</span> رسائل مجهولة باحترام</footer>
