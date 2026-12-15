@@ -17,7 +17,7 @@
 <label class="field-label" for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" placeholder="8 أحرف على الأقل">
 <button id="authBtn" class="primary">إنشاء حساب</button>
 <button id="toggleAuth" class="text-btn">لديك حساب؟ تسجيل الدخول</button>
-<p class="privacy-note">الرسائل مجهولة بالنسبة لصاحب الحساب. لا تجمع هذه النسخة اسم المرسل أو بريده أو رقم هاتفه. قد تتم معالجة بيانات تقنية أساسية بواسطة Firebase لتشغيل الخدمة وحمايتها.</p>
+<p class="privacy-note">الرسائل مجهولة بالنسبة لصاحب الحساب، لكن قد يراجع مدير المنصة محتوى الرسائل لأغراض السلامة والإشراف. لا تجمع هذه النسخة اسم المرسل أو بريده أو رقم هاتفه.</p>
 </section>
 
 <section id="ownerView" class="hidden">
@@ -29,7 +29,7 @@
 </section>
 
 <section id="adminView" class="hidden">
-<div class="panel section"><div class="section-head"><div><h2>غرفة الإدارة</h2><small class="muted">مراجعة الرسائل الواردة على المنصة</small></div><span class="pill">للمدير فقط</span></div><button id="backOwnerBtn" class="outline">العودة لصندوق الوارد</button><label class="search-label" for="adminSearch">بحث في الرسائل</label><input id="adminSearch" class="search-input" type="search" placeholder="ابحث في محتوى الرسائل..."><div id="adminInbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
+<div class="panel section"><div class="section-head"><div><h2>غرفة الإدارة</h2><small class="muted">مراجعة الرسائل وإحصائيات المنصة</small></div><span class="pill">للمدير فقط</span></div><div class="admin-stats"><div class="stat panel"><b id="registeredCount">—</b><small>الحسابات المسجلة</small></div><div class="stat panel"><b id="adminMessageCount">0</b><small>إجمالي الرسائل</small></div></div><button id="backOwnerBtn" class="outline">العودة لصندوق الوارد</button><label class="search-label" for="adminSearch">بحث في الرسائل</label><input id="adminSearch" class="search-input" type="search" placeholder="ابحث في محتوى الرسائل..."><div id="adminInbox" class="inbox"><p class="empty">جارٍ تحميل الرسائل...</p></div></div>
 <div class="privacy-note">غرفة الإدارة تعرض الرسائل المجهولة ومعلومات الحساب المستقبِل اللازمة للإدارة فقط، ولا تكشف هوية المرسل.</div>
 </section>
 
@@ -37,7 +37,7 @@
 <div class="mark small-mark">✉</div><p class="eyebrow">مساحة للتعبير بحرية واحترام</p><h2>رسالة إلى <span id="recipientName"></span></h2>
 <textarea id="messageText" maxlength="300" placeholder="اكتب رسالتك هنا..." rows="5"></textarea><div class="counter"><span id="count">0</span>/300</div>
 <button id="sendBtn" class="primary">إرسال الرسالة</button>
-<p class="muted tiny">لن يظهر اسمك لصاحب الحساب، ولا نطلب منك إدخال بيانات تعريفية لإرسال الرسالة. تجنب كتابة معلومات شخصية عنك أو عن غيرك.</p>
+<p class="muted tiny">رسالتك لا تعرض اسمك لصاحب الحساب، لكن محتواها قد يراجعه مدير المنصة لأغراض السلامة والإشراف. لا تكتب معلومات شخصية عنك أو عن غيرك.</p>
 </section>
 
 <section id="replyView" class="panel hidden">
